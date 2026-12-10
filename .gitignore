@@ -1,0 +1,10 @@
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
+*service-account*.json
+/backend/bin/
+node_modules/
+dist/

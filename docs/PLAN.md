@@ -1,0 +1,53 @@
+# Raj3a — build plan
+
+Status legend: [ ] todo · [x] done. Claude Code ticks boxes and appends to the Log.
+
+## Phase 0 — Scaffold
+- [x] git repo, .gitignore, README, .env.example
+- [x] Go module in backend/, chi router, /healthz
+- [x] docker-compose with Postgres 16, Makefile (db-up, migrate, run, test)
+- [x] goose migrations wired up
+
+## Phase 1 — Core backend
+- [ ] Schema: shops, clients, visits (kind: stamp | redeem), reminders_sent
+- [ ] Shop login (email + password hash, session cookie)
+- [ ] Join flow: GET /j/{shopSlug} page (Derja) -> POST name + phone -> client created
+- [ ] Signed card token (HMAC) + verify
+- [ ] POST /api/stamp, POST /api/redeem (auth, 6h rule, reward threshold per shop)
+- [ ] GET /api/clients (name, stamps now, total visits, last visit)
+- [ ] Tests for stamping, redeem, token, 6h rule
+
+## Phase 2 — Barber PWA
+- [ ] Login screen
+- [ ] Camera QR scanner -> shows client + stamps -> "زيد ختم" / "حجامة بلاش" buttons
+- [ ] Client list with search, sorted by last visit
+- [ ] Installable (manifest + service worker), works on a mid-range Android phone
+
+## Phase 3 — Google Wallet
+- [ ] Issuer account + service account (manual steps documented in docs/google-wallet.md)
+- [ ] Loyalty class per shop, loyalty object per client
+- [ ] "Add to Google Wallet" button on the join page (signed JWT link)
+- [ ] Stamp/redeem updates the object (balance + message)
+- [ ] Shop location on the object for nearby display
+
+## Phase 4 — Reminders
+- [ ] /internal/reminders/run (secret header): clients with last visit > 30 days and no reminder in 30 days
+- [ ] Sends the توحشناك message through Google Wallet, records it
+- [ ] Test for the selection logic
+
+## Phase 5 — Deploy
+- [ ] Dockerfile (distroless), Cloud Run service, Neon database, secrets in Secret Manager
+- [ ] Cloud Scheduler daily job for reminders
+- [ ] Barber PWA on Cloudflare Pages
+- [ ] Domain + HTTPS, first real shop pilot
+
+## Phase 6 — Apple Wallet (needs the $99/yr developer account)
+- [ ] Pass Type ID cert, .pkpass builder, PassKit web service, APNs updates
+
+## Decisions
+- Go over Symfony: single binary, cheap hosting, good for the CV.
+- Google Wallet first: most Tunisian clients are on Android.
+- Managed free tiers over a VPS until there are several paying shops.
+
+## Log
+- 2026-12-10: Phase 0 done (git, Go + chi /healthz, Postgres 16 compose, goose, Makefile); `make test` and `curl /healthz` pass. Open: 00001 migration is an empty placeholder.
