@@ -2,27 +2,89 @@ package main
 
 import (
 	"cmp"
+	"context"
+	"encoding/json"
 	"log"
 	"net/http"
 	"os"
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-func newRouter() http.Handler {
+type app struct {
+	db  *pgxpool.Pool
+	key []byte // HMAC key for card tokens and sessions
+	now func() time.Time
+}
+
+func (a *app) router() http.Handler {
 	r := chi.NewRouter()
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Write([]byte("ok\n"))
 	})
+
+	joinLimit := rateLimit(10, time.Minute, joinRateLimited)
+	r.Get("/j/{shopSlug}", a.joinPage)
+	r.With(joinLimit).Post("/j/{shopSlug}", a.join)
+
+	loginLimit := rateLimit(5, time.Minute, func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusTooManyRequests, "rate_limited")
+	})
+	r.With(loginLimit).Post("/api/login", a.login)
+	r.Group(func(r chi.Router) {
+		r.Use(a.requireShop)
+		r.Post("/api/stamp", a.stamp)
+		r.Post("/api/redeem", a.redeem)
+		r.Get("/api/clients", a.clients)
+	})
 	return r
 }
 
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
+}
+
+// API errors are codes; the barber app owns the Derja wording.
+func writeError(w http.ResponseWriter, status int, code string) {
+	writeJSON(w, status, map[string]string{"error": code})
+}
+
+func serverError(w http.ResponseWriter, err error) {
+	log.Printf("error: %v", err)
+	writeError(w, http.StatusInternalServerError, "server_error")
+}
+
+func readJSON(w http.ResponseWriter, r *http.Request, v any) bool {
+	d := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+	d.DisallowUnknownFields()
+	if err := d.Decode(v); err != nil {
+		writeError(w, http.StatusBadRequest, "bad_request")
+		return false
+	}
+	return true
+}
+
 func main() {
+	key := os.Getenv("HMAC_KEY")
+	if len(key) < 32 {
+		log.Fatal("HMAC_KEY must be at least 32 characters (openssl rand -hex 32)")
+	}
+	db, err := pgxpool.New(context.Background(), os.Getenv("DATABASE_URL"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	a := &app{db: db, key: []byte(key), now: time.Now}
 	srv := &http.Server{
 		Addr:              ":" + cmp.Or(os.Getenv("PORT"), "8080"),
-		Handler:           newRouter(),
+		Handler:           a.router(),
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
 	}
 	log.Printf("listening on %s", srv.Addr)
 	log.Fatal(srv.ListenAndServe())

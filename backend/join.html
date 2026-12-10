@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="ar-TN" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{if .Shop}}{{.Shop}} — {{end}}{{.T.Title}}</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 2rem 1.25rem; background: #faf7f2; color: #1c1917; }
+  main { max-width: 24rem; margin: auto; }
+  h1 { margin-bottom: .25rem; }
+  label { display: block; margin-top: 1rem; font-weight: 600; }
+  input, button { box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; margin-top: .35rem; border-radius: .5rem; border: 1px solid #a8a29e; }
+  button { margin-top: 1.5rem; background: #1c1917; color: #fff; font-weight: 600; }
+  .error { background: #fee2e2; color: #991b1b; padding: .75rem; border-radius: .5rem; }
+</style>
+</head>
+<body>
+<main>
+{{if .Shop}}<h1>{{.Shop}}</h1><p>{{.Offer}}</p>{{end}}
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+{{if .Card}}
+  <section data-card="{{.Card}}">
+    <h2>{{.Welcome}}</h2>
+    <p>{{.T.Done}}</p>
+  </section>
+{{else if .Shop}}
+  <form method="post">
+    <label for="name">{{.T.Name}}</label>
+    <input id="name" name="name" value="{{.Name}}" maxlength="60" autocomplete="name" required>
+    <label for="phone">{{.T.Phone}}</label>
+    <input id="phone" name="phone" value="{{.Phone}}" type="tel" inputmode="tel" autocomplete="tel" placeholder="{{.T.PhoneHint}}" dir="ltr" required>
+    <button>{{.T.Submit}}</button>
+  </form>
+{{end}}
+</main>
+</body>
+</html>

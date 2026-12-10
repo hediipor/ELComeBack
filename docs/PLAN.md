@@ -9,13 +9,13 @@ Status legend: [ ] todo · [x] done. Claude Code ticks boxes and appends to the 
 - [x] goose migrations wired up
 
 ## Phase 1 — Core backend
-- [ ] Schema: shops, clients, visits (kind: stamp | redeem), reminders_sent
-- [ ] Shop login (email + password hash, session cookie)
-- [ ] Join flow: GET /j/{shopSlug} page (Derja) -> POST name + phone -> client created
-- [ ] Signed card token (HMAC) + verify
-- [ ] POST /api/stamp, POST /api/redeem (auth, 6h rule, reward threshold per shop)
-- [ ] GET /api/clients (name, stamps now, total visits, last visit)
-- [ ] Tests for stamping, redeem, token, 6h rule
+- [x] Schema: shops, clients, visits (kind: stamp | redeem), reminders_sent
+- [x] Shop login (email + password hash, session cookie)
+- [x] Join flow: GET /j/{shopSlug} page (Derja) -> POST name + phone -> client created
+- [x] Signed card token (HMAC) + verify
+- [x] POST /api/stamp, POST /api/redeem (auth, 6h rule, reward threshold per shop)
+- [x] GET /api/clients (name, stamps now, total visits, last visit)
+- [x] Tests for stamping, redeem, token, 6h rule
 
 ## Phase 2 — Barber PWA
 - [ ] Login screen
@@ -51,3 +51,4 @@ Status legend: [ ] todo · [x] done. Claude Code ticks boxes and appends to the 
 
 ## Log
 - 2026-12-10: Phase 0 done (git, Go + chi /healthz, Postgres 16 compose, goose, Makefile); `make test` and `curl /healthz` pass. Open: 00001 migration is an empty placeholder.
+- 2026-12-10: Phase 1 done (schema, login, join page, signed card tokens, stamp/redeem, client list, `make seed`); `make test` passes. Open: a client who loses their card cannot get it again (revisit in Phase 3); no logout; session cookie is SameSite=Strict, so the PWA and API must share a site (Phase 2/5); Derja strings in backend/strings.go need a native read.

@@ -1,0 +1,140 @@
+package main
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+)
+
+const stampCooldown = 6 * time.Hour
+
+var (
+	errUnknownCard = errors.New("unknown_card")
+	errTooSoon     = errors.New("too_soon")
+	errCardFull    = errors.New("card_full")
+	errNotEnough   = errors.New("not_enough_stamps")
+)
+
+// card is a client's state. Stamps counts those since the last redeem.
+type card struct {
+	Name      string     `json:"name"`
+	Stamps    int        `json:"stamps"`
+	Visits    int        `json:"visits"`
+	LastVisit *time.Time `json:"lastVisit"`
+	Threshold int        `json:"threshold"`
+}
+
+// apply decides whether a stamp or redeem is allowed and returns the new state.
+func apply(c card, kind string, now time.Time) (card, error) {
+	switch kind {
+	case "stamp":
+		// Any recent visit blocks: this also stops stamping the free haircut.
+		if c.LastVisit != nil && now.Sub(*c.LastVisit) < stampCooldown {
+			return c, errTooSoon
+		}
+		if c.Stamps >= c.Threshold {
+			return c, errCardFull
+		}
+		c.Stamps++
+	case "redeem":
+		if c.Stamps < c.Threshold {
+			return c, errNotEnough
+		}
+		c.Stamps = 0
+	}
+	c.Visits++
+	c.LastVisit = &now
+	return c, nil
+}
+
+const cardColumns = `c.name, s.reward_threshold,
+	count(v.id) FILTER (WHERE v.kind = 'stamp' AND v.id > coalesce(
+		(SELECT max(id) FROM visits WHERE client_id = c.id AND kind = 'redeem'), 0)),
+	count(v.id), max(v.created_at)`
+
+// record writes one visit for a client of this shop, if the rules allow it.
+func (a *app) record(ctx context.Context, shop, client int64, kind string) (card, error) {
+	var c card
+	tx, err := a.db.Begin(ctx)
+	if err != nil {
+		return c, err
+	}
+	defer tx.Rollback(ctx)
+
+	// The row lock makes two simultaneous scans take turns.
+	err = tx.QueryRow(ctx, `SELECT id FROM clients WHERE id = $1 AND shop_id = $2 FOR UPDATE`, client, shop).Scan(&client)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return c, errUnknownCard
+	}
+	if err != nil {
+		return c, err
+	}
+	err = tx.QueryRow(ctx, `SELECT `+cardColumns+`
+		FROM clients c JOIN shops s ON s.id = c.shop_id LEFT JOIN visits v ON v.client_id = c.id
+		WHERE c.id = $1 GROUP BY c.id, s.id`, client).
+		Scan(&c.Name, &c.Threshold, &c.Stamps, &c.Visits, &c.LastVisit)
+	if err != nil {
+		return c, err
+	}
+	now := a.now()
+	c, err = apply(c, kind, now)
+	if err != nil {
+		return c, err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO visits (client_id, kind, created_at) VALUES ($1, $2, $3)`, client, kind, now); err != nil {
+		return c, err
+	}
+	return c, tx.Commit(ctx)
+}
+
+func (a *app) stamp(w http.ResponseWriter, r *http.Request)  { a.scan(w, r, "stamp") }
+func (a *app) redeem(w http.ResponseWriter, r *http.Request) { a.scan(w, r, "redeem") }
+
+func (a *app) scan(w http.ResponseWriter, r *http.Request, kind string) {
+	var in struct {
+		Token string `json:"token"`
+	}
+	if !readJSON(w, r, &in) {
+		return
+	}
+	client, ok := parseCardToken(a.key, in.Token)
+	if !ok {
+		writeError(w, http.StatusNotFound, errUnknownCard.Error())
+		return
+	}
+	c, err := a.record(r.Context(), shopID(r), client, kind)
+	switch {
+	case errors.Is(err, errUnknownCard):
+		writeError(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, errTooSoon), errors.Is(err, errCardFull), errors.Is(err, errNotEnough):
+		writeError(w, http.StatusConflict, err.Error())
+	case err != nil:
+		serverError(w, err)
+	default:
+		writeJSON(w, http.StatusOK, c)
+	}
+}
+
+// clients lists the shop's clients, most recent visit first.
+func (a *app) clients(w http.ResponseWriter, r *http.Request) {
+	rows, err := a.db.Query(r.Context(), `SELECT `+cardColumns+`
+		FROM clients c JOIN shops s ON s.id = c.shop_id LEFT JOIN visits v ON v.client_id = c.id
+		WHERE s.id = $1 GROUP BY c.id, s.id
+		ORDER BY max(v.created_at) DESC NULLS LAST, c.id DESC`, shopID(r))
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (c card, err error) {
+		err = row.Scan(&c.Name, &c.Threshold, &c.Stamps, &c.Visits, &c.LastVisit)
+		return c, err
+	})
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, list)
+}

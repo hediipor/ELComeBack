@@ -3,7 +3,7 @@ export
 
 GOOSE := github.com/pressly/goose/v3/cmd/goose@v3.24.3
 
-.PHONY: db-up migrate run test
+.PHONY: db-up migrate seed run test
 
 db-up:
 	docker compose up -d --wait db
@@ -11,8 +11,13 @@ db-up:
 migrate:
 	go run $(GOOSE) -dir db/migrations postgres "$(DATABASE_URL)" up
 
+# Demo shop, local dev only
+seed: migrate
+	go run $(GOOSE) -dir db/seed -no-versioning postgres "$(DATABASE_URL)" up
+
 run:
 	cd backend && go run .
 
-test:
-	cd backend && go test ./...
+# Needs Postgres up (make db-up)
+test: migrate
+	cd backend && go test -count=1 ./...

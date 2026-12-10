@@ -4,16 +4,17 @@ Digital loyalty cards for Tunisian barbers. See [CLAUDE.md](CLAUDE.md) and [docs
 
 ## Local setup
 
-Needs Go 1.24+, Docker with Compose, and make.
+Needs Go 1.26+, Docker with Compose, and make.
 
 ```bash
-cp .env.example .env
+cp .env.example .env   # then set HMAC_KEY (openssl rand -hex 32)
 make db-up      # Postgres 16 in Docker
-make migrate    # apply db/migrations
+make seed       # migrations + demo shop (login in db/seed/)
 make run        # backend on :8080
 ```
 
+Join page of the demo shop: http://localhost:8080/j/salon-el-houma
+
 ```bash
-curl localhost:8080/healthz
-make test
+make test       # needs Postgres up
 ```

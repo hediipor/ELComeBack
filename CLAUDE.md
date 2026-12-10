@@ -51,4 +51,4 @@ UI strings live in one file per app so they can be reviewed in one place.
 
 ## Commands
 Fill these in as they come to exist (make targets preferred):
-- `make db-up`, `make migrate`, `make run`, `make test`
+- `make db-up`, `make migrate`, `make seed` (demo shop, local only), `make run`, `make test`
