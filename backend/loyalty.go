@@ -93,16 +93,46 @@ func (a *app) record(ctx context.Context, shop, client int64, kind string) (card
 func (a *app) stamp(w http.ResponseWriter, r *http.Request)  { a.scan(w, r, "stamp") }
 func (a *app) redeem(w http.ResponseWriter, r *http.Request) { a.scan(w, r, "redeem") }
 
-func (a *app) scan(w http.ResponseWriter, r *http.Request, kind string) {
+// readCard reads {"token": ...} and returns the client it was signed for.
+// It writes the error response itself when it returns false.
+func (a *app) readCard(w http.ResponseWriter, r *http.Request) (int64, bool) {
 	var in struct {
 		Token string `json:"token"`
 	}
 	if !readJSON(w, r, &in) {
-		return
+		return 0, false
 	}
 	client, ok := parseCardToken(a.key, in.Token)
 	if !ok {
 		writeError(w, http.StatusNotFound, errUnknownCard.Error())
+	}
+	return client, ok
+}
+
+// lookup shows a scanned card without changing it.
+func (a *app) lookup(w http.ResponseWriter, r *http.Request) {
+	client, ok := a.readCard(w, r)
+	if !ok {
+		return
+	}
+	var c card
+	err := a.db.QueryRow(r.Context(), `SELECT `+cardColumns+`
+		FROM clients c JOIN shops s ON s.id = c.shop_id LEFT JOIN visits v ON v.client_id = c.id
+		WHERE c.id = $1 AND s.id = $2 GROUP BY c.id, s.id`, client, shopID(r)).
+		Scan(&c.Name, &c.Threshold, &c.Stamps, &c.Visits, &c.LastVisit)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		writeError(w, http.StatusNotFound, errUnknownCard.Error())
+	case err != nil:
+		serverError(w, err)
+	default:
+		writeJSON(w, http.StatusOK, c)
+	}
+}
+
+func (a *app) scan(w http.ResponseWriter, r *http.Request, kind string) {
+	client, ok := a.readCard(w, r)
+	if !ok {
 		return
 	}
 	c, err := a.record(r.Context(), shopID(r), client, kind)

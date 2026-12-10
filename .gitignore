@@ -8,3 +8,4 @@
 /backend/bin/
 node_modules/
 dist/
+/barber-app/test-card.png

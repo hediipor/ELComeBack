@@ -35,6 +35,7 @@ func (a *app) router() http.Handler {
 	r.With(loginLimit).Post("/api/login", a.login)
 	r.Group(func(r chi.Router) {
 		r.Use(a.requireShop)
+		r.Post("/api/card", a.lookup)
 		r.Post("/api/stamp", a.stamp)
 		r.Post("/api/redeem", a.redeem)
 		r.Get("/api/clients", a.clients)

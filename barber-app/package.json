@@ -1,0 +1,23 @@
+{
+  "name": "raj3a-barber",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
+    "build": "tsc && vite build",
+    "phone": "npm run build && vite preview --mode phone",
+    "test": "node --test src/*.test.ts",
+    "test-card": "node scripts/test-card.mjs"
+  },
+  "dependencies": {
+    "qr-scanner": "^1.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
+    "qrcode": "^1.5.4",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

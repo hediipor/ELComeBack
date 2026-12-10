@@ -4,7 +4,7 @@ Digital loyalty cards for Tunisian barbers. See [CLAUDE.md](CLAUDE.md) and [docs
 
 ## Local setup
 
-Needs Go 1.26+, Docker with Compose, and make.
+Needs Go 1.26+, Node 22.18+, Docker with Compose, and make.
 
 ```bash
 cp .env.example .env   # then set HMAC_KEY (openssl rand -hex 32)
@@ -18,3 +18,24 @@ Join page of the demo shop: http://localhost:8080/j/salon-el-houma
 ```bash
 make test       # needs Postgres up
 ```
+
+## Barber app
+
+With `make run` going in another terminal:
+
+```bash
+cd barber-app
+npm install
+npm run dev          # http://localhost:5173
+npm run test-card    # prints a client card QR to scan
+```
+
+### On a phone
+
+`npm run phone` serves it over HTTPS on your network. With the phone on the same Wi-Fi, open the
+`Network:` address it prints and accept the certificate warning. The camera works; installing as an
+app does not (self-signed certificate).
+
+To test installing: plug the phone in with USB debugging on, run `npm run build` then `npm run preview`,
+add port forwarding `4173 -> localhost:4173` in desktop Chrome at `chrome://inspect/#devices`, open
+`http://localhost:4173` on the phone and choose "Install app".

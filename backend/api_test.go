@@ -98,7 +98,11 @@ func TestStampAndRedeemFlow(t *testing.T) {
 	stamp := func() *httptest.ResponseRecorder { return do(h, "POST", "/api/stamp", body, session) }
 	redeem := func() *httptest.ResponseRecorder { return do(h, "POST", "/api/redeem", body, session) }
 
+	lookup := func() *httptest.ResponseRecorder { return do(h, "POST", "/api/card", body, session) }
+
+	expect(t, lookup(), 200, `"stamps":0`)
 	expect(t, stamp(), 200, `"stamps":1`)
+	expect(t, lookup(), 200, `"stamps":1`) // looking never stamps
 	expect(t, stamp(), 409, "too_soon")
 	expect(t, redeem(), 409, "not_enough_stamps")
 	clock = clock.Add(7 * time.Hour)
@@ -154,7 +158,7 @@ func TestAccessControl(t *testing.T) {
 	sessionA, sessionB := login(t, h, emailA), login(t, h, emailB)
 	body := `{"token":"` + join(t, h, slugA, "Sami", "20123456") + `"}`
 
-	for _, path := range []string{"/api/stamp", "/api/redeem"} {
+	for _, path := range []string{"/api/card", "/api/stamp", "/api/redeem"} {
 		expect(t, do(h, "POST", path, body, nil), 401, "unauthorized")
 		expect(t, do(h, "POST", path, body, sessionB), 404, "unknown_card")
 		expect(t, do(h, "POST", path, `{"token":"1.forged"}`, sessionA), 404, "unknown_card")

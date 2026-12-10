@@ -21,3 +21,4 @@ run:
 # Needs Postgres up (make db-up)
 test: migrate
 	cd backend && go test -count=1 ./...
+	cd barber-app && npm test

@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "backend", "runtimeExecutable": "make", "runtimeArgs": ["run"], "port": 8080 },
+    { "name": "barber-app", "runtimeExecutable": "npm", "runtimeArgs": ["--prefix", "barber-app", "run", "preview"], "port": 4173 }
+  ]
+}

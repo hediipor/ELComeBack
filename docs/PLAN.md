@@ -18,9 +18,9 @@ Status legend: [ ] todo · [x] done. Claude Code ticks boxes and appends to the 
 - [x] Tests for stamping, redeem, token, 6h rule
 
 ## Phase 2 — Barber PWA
-- [ ] Login screen
-- [ ] Camera QR scanner -> shows client + stamps -> "زيد ختم" / "حجامة بلاش" buttons
-- [ ] Client list with search, sorted by last visit
+- [x] Login screen
+- [x] Camera QR scanner -> shows client + stamps -> "زيد ختم" / "حجامة بلاش" buttons
+- [x] Client list with search, sorted by last visit
 - [ ] Installable (manifest + service worker), works on a mid-range Android phone
 
 ## Phase 3 — Google Wallet
@@ -52,3 +52,4 @@ Status legend: [ ] todo · [x] done. Claude Code ticks boxes and appends to the 
 ## Log
 - 2026-12-10: Phase 0 done (git, Go + chi /healthz, Postgres 16 compose, goose, Makefile); `make test` and `curl /healthz` pass. Open: 00001 migration is an empty placeholder.
 - 2026-12-10: Phase 1 done (schema, login, join page, signed card tokens, stamp/redeem, client list, `make seed`); `make test` passes. Open: a client who loses their card cannot get it again (revisit in Phase 3); no logout; session cookie is SameSite=Strict, so the PWA and API must share a site (Phase 2/5); Derja strings in backend/strings.go need a native read.
+- 2026-12-10: Phase 2 built (barber-app/, plus POST /api/card to view a card before stamping); full flow tested in a desktop browser with a simulated camera. Works on an iPhone over Wi-Fi. Open: not yet tried or installed on a real Android phone; Derja strings in barber-app/src/strings.ts need a native read.
