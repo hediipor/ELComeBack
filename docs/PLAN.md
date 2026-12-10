@@ -25,10 +25,10 @@ Status legend: [ ] todo · [x] done. Claude Code ticks boxes and appends to the 
 
 ## Phase 3 — Google Wallet
 - [ ] Issuer account + service account (manual steps documented in docs/google-wallet.md)
-- [ ] Loyalty class per shop, loyalty object per client
-- [ ] "Add to Google Wallet" button on the join page (signed JWT link)
-- [ ] Stamp/redeem updates the object (balance + message)
-- [ ] Shop location on the object for nearby display
+- [x] Loyalty class per shop, loyalty object per client
+- [x] "Add to Google Wallet" button on the join page (signed JWT link)
+- [x] Stamp/redeem updates the object (balance + message)
+- [x] Shop location on the object for nearby display
 
 ## Phase 4 — Reminders
 - [ ] /internal/reminders/run (secret header): clients with last visit > 30 days and no reminder in 30 days
@@ -53,3 +53,4 @@ Status legend: [ ] todo · [x] done. Claude Code ticks boxes and appends to the 
 - 2026-12-10: Phase 0 done (git, Go + chi /healthz, Postgres 16 compose, goose, Makefile); `make test` and `curl /healthz` pass. Open: 00001 migration is an empty placeholder.
 - 2026-12-10: Phase 1 done (schema, login, join page, signed card tokens, stamp/redeem, client list, `make seed`); `make test` passes. Open: a client who loses their card cannot get it again (revisit in Phase 3); no logout; session cookie is SameSite=Strict, so the PWA and API must share a site (Phase 2/5); Derja strings in backend/strings.go need a native read.
 - 2026-12-10: Phase 2 built (barber-app/, plus POST /api/card to view a card before stamping); full flow tested in a desktop browser with a simulated camera. Works on an iPhone over Wi-Fi. Open: not yet tried or installed on a real Android phone; Derja strings in barber-app/src/strings.ts need a native read.
+- 2026-12-10: Phase 3 code done and tested against a fake Wallet API; manual steps in docs/google-wallet.md. Open: issuer + service account not created yet, so nothing has run against real Google; join button is plain text, swap in the official artwork before requesting publishing access; shop location is set by SQL.

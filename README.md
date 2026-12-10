@@ -19,6 +19,8 @@ Join page of the demo shop: http://localhost:8080/j/salon-el-houma
 make test       # needs Postgres up
 ```
 
+Google Wallet is optional locally; to turn it on see [docs/google-wallet.md](docs/google-wallet.md).
+
 ## Barber app
 
 With `make run` going in another terminal:

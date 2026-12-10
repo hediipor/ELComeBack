@@ -144,6 +144,7 @@ func (a *app) scan(w http.ResponseWriter, r *http.Request, kind string) {
 	case err != nil:
 		serverError(w, err)
 	default:
+		a.walletUpdate(r.Context(), client)
 		writeJSON(w, http.StatusOK, c)
 	}
 }

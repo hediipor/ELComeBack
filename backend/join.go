@@ -23,6 +23,7 @@ var joinTmpl = template.Must(template.New("join").Parse(joinHTML))
 
 type joinData struct {
 	Shop, Offer, Name, Phone, Error, Welcome, Card string
+	WalletURL                                      string
 	T                                              any
 }
 
@@ -120,5 +121,6 @@ func (a *app) join(w http.ResponseWriter, r *http.Request) {
 	}
 	d.Welcome = fmt.Sprintf(text.Welcome, d.Name)
 	d.Card = cardToken(a.key, id)
+	d.WalletURL = a.walletLink(r.Context(), id)
 	render(w, http.StatusCreated, d)
 }

@@ -14,9 +14,10 @@ import (
 )
 
 type app struct {
-	db  *pgxpool.Pool
-	key []byte // HMAC key for card tokens and sessions
-	now func() time.Time
+	db     *pgxpool.Pool
+	key    []byte // HMAC key for card tokens and sessions
+	now    func() time.Time
+	wallet *wallet // nil when Google Wallet is not configured
 }
 
 func (a *app) router() http.Handler {
@@ -79,7 +80,12 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	a := &app{db: db, key: []byte(key), now: time.Now}
+	w, err := walletFromEnv(context.Background())
+	if err != nil {
+		log.Fatalf("google wallet: %v", err)
+	}
+	log.Printf("google wallet: %s", map[bool]string{true: "enabled", false: "disabled"}[w != nil])
+	a := &app{db: db, key: []byte(key), now: time.Now, wallet: w}
 	srv := &http.Server{
 		Addr:              ":" + cmp.Or(os.Getenv("PORT"), "8080"),
 		Handler:           a.router(),
