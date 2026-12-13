@@ -4,9 +4,9 @@ import "fmt"
 
 // Everything a client reads, in Tunisian Derja. Review it here.
 var text = struct {
-	Title, Offer, Name, Phone, PhoneHint, Submit, Welcome, Done            string
-	BadName, BadPhone, Taken, RateLimited, NoShop, ServerProblem           string
-	AddToWallet, Stamps, StatusHeader, RewardReady, OneLeft, TwoLeft, Left string
+	Title, Offer, Name, Phone, PhoneHint, Submit, Welcome, Done                      string
+	BadName, BadPhone, Taken, RateLimited, NoShop, ServerProblem                     string
+	AddToWallet, Stamps, StatusHeader, RewardReady, OneLeft, TwoLeft, Left, Reminder string
 }{
 	Title:         "كارت الفيديليتي",
 	Offer:         "بعد %d حجامات، الحجامة الي بعدها بلاش!",
@@ -31,6 +31,7 @@ var text = struct {
 	OneLeft:      "باقيلك حجامة وحدة وتربح حجامة بلاش",
 	TwoLeft:      "باقيلك زوز حجامات وتربح حجامة بلاش",
 	Left:         "باقيلك %d حجامات وتربح حجامة بلاش",
+	Reminder:     "توحشناك! وقتاش نرنجو راسك؟",
 }
 
 // remaining says how many haircuts are left before the free one.

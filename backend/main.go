@@ -14,10 +14,11 @@ import (
 )
 
 type app struct {
-	db     *pgxpool.Pool
-	key    []byte // HMAC key for card tokens and sessions
-	now    func() time.Time
-	wallet *wallet // nil when Google Wallet is not configured
+	db             *pgxpool.Pool
+	key            []byte // HMAC key for card tokens and sessions
+	now            func() time.Time
+	wallet         *wallet // nil when Google Wallet is not configured
+	reminderSecret string
 }
 
 func (a *app) router() http.Handler {
@@ -25,6 +26,8 @@ func (a *app) router() http.Handler {
 	r.Get("/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.Write([]byte("ok\n"))
 	})
+
+	r.Post("/internal/reminders/run", a.runReminders)
 
 	joinLimit := rateLimit(10, time.Minute, joinRateLimited)
 	r.Get("/j/{shopSlug}", a.joinPage)
@@ -76,6 +79,10 @@ func main() {
 	if len(key) < 32 {
 		log.Fatal("HMAC_KEY must be at least 32 characters (openssl rand -hex 32)")
 	}
+	reminderSecret := os.Getenv("REMINDER_SECRET")
+	if reminderSecret != "" && len(reminderSecret) < 32 {
+		log.Fatal("REMINDER_SECRET must be at least 32 characters, or empty to turn reminders off")
+	}
 	db, err := pgxpool.New(context.Background(), os.Getenv("DATABASE_URL"))
 	if err != nil {
 		log.Fatal(err)
@@ -85,7 +92,7 @@ func main() {
 		log.Fatalf("google wallet: %v", err)
 	}
 	log.Printf("google wallet: %s", map[bool]string{true: "enabled", false: "disabled"}[w != nil])
-	a := &app{db: db, key: []byte(key), now: time.Now, wallet: w}
+	a := &app{db: db, key: []byte(key), now: time.Now, wallet: w, reminderSecret: reminderSecret}
 	srv := &http.Server{
 		Addr:              ":" + cmp.Or(os.Getenv("PORT"), "8080"),
 		Handler:           a.router(),
