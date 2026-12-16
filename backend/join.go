@@ -104,11 +104,15 @@ func (a *app) join(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var id int64
+	// The update changes nothing; it returns the id when the same form arrives twice
+	// (double tap, resend on a slow network) so the client still gets the card.
 	err := a.db.QueryRow(r.Context(),
 		`INSERT INTO clients (shop_id, name, phone) VALUES ($1, $2, $3)
-		 ON CONFLICT (shop_id, phone) DO NOTHING RETURNING id`, shop, d.Name, phone).Scan(&id)
+		 ON CONFLICT (shop_id, phone) DO UPDATE SET name = clients.name
+		 WHERE clients.name = excluded.name AND clients.created_at > now() - interval '2 minutes'
+		 RETURNING id`, shop, d.Name, phone).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		// Never hand out an existing card to whoever knows its phone number.
+		// Otherwise never hand out an existing card to whoever knows its phone number.
 		d.Error = text.Taken
 		render(w, http.StatusConflict, d)
 		return

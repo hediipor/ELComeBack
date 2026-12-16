@@ -198,3 +198,21 @@ func TestRateLimits(t *testing.T) {
 	}
 	expect(t, do(h, "POST", "/j/"+slug, "", nil), 429, text.RateLimited)
 }
+
+// A double tap or a resend on a slow phone must end on the card, not on "already registered".
+func TestJoinSentTwiceStillGivesTheCard(t *testing.T) {
+	a := newTestApp(t)
+	slug, _ := newShop(t, a, 6)
+	h := a.router()
+
+	first := join(t, h, slug, "Sami", "20123456")
+	if second := join(t, h, slug, "Sami", "20 123 456"); second != first {
+		t.Fatalf("resend gave another card: %s, %s", first, second)
+	}
+	// Later, knowing the name and number is not enough to get the card.
+	if _, err := a.db.Exec(context.Background(),
+		`UPDATE clients SET created_at = now() - interval '3 minutes' WHERE shop_id = (SELECT id FROM shops WHERE slug = $1)`, slug); err != nil {
+		t.Fatal(err)
+	}
+	expect(t, do(h, "POST", "/j/"+slug, "name=Sami&phone=20123456", nil), 409, text.Taken)
+}
