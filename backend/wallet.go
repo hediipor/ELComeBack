@@ -110,7 +110,8 @@ func (w *wallet) class(p pass) *walletobjects.LoyaltyClass {
 				DefaultValue: &walletobjects.TranslatedString{Language: "ar", Value: p.shopName},
 			},
 		},
-		MerchantLocations: locations(p),
+		HexBackgroundColor: "#0e3944",
+		MerchantLocations:  locations(p),
 	}
 }
 
@@ -250,5 +251,21 @@ func (a *app) walletUpdate(ctx context.Context, client int64) {
 	}
 	if err != nil {
 		log.Printf("google wallet: client %d: %v", client, err)
+	}
+}
+
+// walletErase takes a deleted client's name and code off their card and retires it.
+// Google has no way to delete a card.
+// shortcut: no retry, the client is already gone here; the log names the card to fix by hand.
+func (a *app) walletErase(ctx context.Context, client int64) {
+	if a.wallet == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), walletTimeout)
+	defer cancel()
+	blank := &walletobjects.LoyaltyObject{State: "INACTIVE", NullFields: []string{"AccountName", "Barcode"}}
+	_, err := a.wallet.api.Loyaltyobject.Patch(a.wallet.objectID(client), blank).Context(ctx).Do()
+	if err != nil && !isStatus(err, http.StatusNotFound) {
+		log.Printf("google wallet: erase client %d: %v", client, err)
 	}
 }

@@ -47,6 +47,8 @@ func (a *app) router() http.Handler {
 		r.Post("/api/stamp", a.stamp)
 		r.Post("/api/redeem", a.redeem)
 		r.Get("/api/clients", a.clients)
+		r.Post("/api/clients/delete", a.deleteClient)
+		r.Get("/api/shop", a.shop)
 	})
 	// The barber app is served from here in production, so its session cookie is same-site.
 	if a.appDir != "" {

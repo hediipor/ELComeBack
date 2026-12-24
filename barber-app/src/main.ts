@@ -60,18 +60,23 @@ function showLogin() {
       submit.disabled = false;
     }
   };
-  root.replaceChildren(el('main', {}, el('h1', {}, t.appName), form));
+  root.replaceChildren(
+    el('main', {}, el('img', { className: 'logo', src: '/icon.svg', alt: '' }), el('h1', {}, t.appName), form),
+  );
 }
 
-// Two taps, so a stray one doesn't end the session in the middle of a day.
-function logoutButton() {
-  const button = el('button', { className: 'link' }, t.logout);
+// Two taps, for what a stray one shouldn't do.
+function confirmButton(label: string, question: string, path: string, body: object, done: () => void) {
+  const button = el('button', { className: 'link' }, label);
   button.onclick = () => {
-    button.textContent = t.logoutConfirm;
-    button.onclick = () =>
-      api('/api/logout', {}).then(showLogin, (e) => {
+    button.textContent = question;
+    button.onclick = () => {
+      button.disabled = true;
+      api(path, body).then(done, (e) => {
         button.textContent = errorText(e);
+        button.disabled = false;
       });
+    };
   };
   return button;
 }
@@ -149,6 +154,9 @@ async function showCard(view: HTMLElement, token: string) {
       ...buttons,
       next,
       el('button', { className: 'link', onclick: () => showLostCard(view, token) }, t.lostCard),
+      confirmButton(t.deleteClient, t.deleteConfirm, '/api/clients/delete', { token }, () =>
+        view.replaceChildren(message(t.deleted, 'ok'), next),
+      ),
     );
   };
   render();
@@ -162,6 +170,30 @@ async function showLostCard(view: HTMLElement, token: string) {
     el('img', { className: 'qr', src, alt: '' }),
     el('button', { onclick: () => showCard(view, token) }, t.back),
   );
+}
+
+// The page to print and put by the mirror. Its QR opens the join page at the address this app runs on.
+async function showSign(view: HTMLElement) {
+  const back = el('button', { onclick: () => showClients(view) }, t.back);
+  try {
+    const shop = await api<{ name: string; slug: string; threshold: number }>('/api/shop');
+    const src = await QRCode.toDataURL(`${location.origin}/j/${shop.slug}`, { width: 1000 });
+    view.replaceChildren(
+      el(
+        'section',
+        { className: 'sign' },
+        el('h1', {}, shop.name),
+        el('h2', {}, t.signTitle),
+        el('img', { className: 'qr', src, alt: '' }),
+        el('p', {}, t.signOffer(shop.threshold)),
+        el('p', {}, t.signNoApp),
+      ),
+      el('button', { className: 'primary', onclick: () => print() }, t.print),
+      back,
+    );
+  } catch (e) {
+    view.replaceChildren(message(errorText(e)), back);
+  }
 }
 
 async function showClients(view: HTMLElement) {
@@ -192,7 +224,12 @@ async function showClients(view: HTMLElement) {
   };
   input.oninput = render;
   render();
-  view.replaceChildren(input, list, logoutButton());
+  view.replaceChildren(
+    input,
+    list,
+    el('button', { className: 'link', onclick: () => showSign(view) }, t.sign),
+    confirmButton(t.logout, t.logoutConfirm, '/api/logout', {}, showLogin),
+  );
 }
 
 if (import.meta.env.PROD) navigator.serviceWorker?.register('/sw.js').catch(console.error);

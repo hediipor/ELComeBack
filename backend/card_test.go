@@ -107,3 +107,46 @@ func TestLogoutAndAppFiles(t *testing.T) {
 	expect(t, do(h, "GET", "/api/clients", "", nil), 401, "unauthorized")
 	expect(t, do(h, "GET", "/nope", "", nil), 404, "")
 }
+
+func TestDeleteClient(t *testing.T) {
+	a := newTestApp(t)
+	var calls func() []apiCall
+	a.wallet, calls = fakeWallet(t, func(string, string) int { return 200 })
+	slug, email := newShop(t, a, 6)
+	_, otherEmail := newShop(t, a, 6)
+	h := a.router()
+	session := login(t, h, email)
+	token := join(t, h, slug, "Sami", "20123456")
+	body := `{"token":"` + token + `"}`
+	expect(t, do(h, "POST", "/api/stamp", body, session), 200, "")
+	calls()
+
+	expect(t, do(h, "POST", "/api/clients/delete", body, nil), 401, "unauthorized")
+	expect(t, do(h, "POST", "/api/clients/delete", body, login(t, h, otherEmail)), 404, "unknown_card")
+	expect(t, do(h, "GET", "/c/"+token, "", nil), 200, "Sami") // still there
+	if got := calls(); len(got) != 0 {
+		t.Fatalf("refused delete reached Google: %+v", got)
+	}
+
+	expect(t, do(h, "POST", "/api/clients/delete", body, session), 200, "ok")
+	got := calls()
+	if len(got) != 1 || got[0].method != "PATCH" || got[0].body["state"] != "INACTIVE" {
+		t.Fatalf("calls: %+v", got)
+	}
+	if name, sent := got[0].body["accountName"]; !sent || name != nil {
+		t.Errorf("name not cleared at Google: %v", got[0].body)
+	}
+	expect(t, do(h, "GET", "/c/"+token, "", nil), 404, text.NoCard)
+	expect(t, do(h, "POST", "/api/clients/delete", body, session), 404, "unknown_card")
+	if join(t, h, slug, "Sami", "20123456") == token { // the number is free again, the old card stays dead
+		t.Error("new client got the deleted card")
+	}
+}
+
+func TestShop(t *testing.T) {
+	a := newTestApp(t)
+	slug, email := newShop(t, a, 8)
+	h := a.router()
+	expect(t, do(h, "GET", "/api/shop", "", nil), 401, "unauthorized")
+	expect(t, do(h, "GET", "/api/shop", "", login(t, h, email)), 200, `{"name":"Test","slug":"`+slug+`","threshold":8}`)
+}

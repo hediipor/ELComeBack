@@ -174,3 +174,36 @@ func (a *app) clients(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, list)
 }
+
+// deleteClient erases a client, their visits and reminders (by cascade), and their name at Google.
+func (a *app) deleteClient(w http.ResponseWriter, r *http.Request) {
+	client, ok := a.readCard(w, r)
+	if !ok {
+		return
+	}
+	tag, err := a.db.Exec(r.Context(), `DELETE FROM clients WHERE id = $1 AND shop_id = $2`, client, shopID(r))
+	switch {
+	case err != nil:
+		serverError(w, err)
+	case tag.RowsAffected() == 0:
+		writeError(w, http.StatusNotFound, errUnknownCard.Error())
+	default:
+		a.walletErase(r.Context(), client)
+		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+	}
+}
+
+// shop is what the barber app prints on the sign clients scan to join.
+func (a *app) shop(w http.ResponseWriter, r *http.Request) {
+	var s struct {
+		Name      string `json:"name"`
+		Slug      string `json:"slug"`
+		Threshold int    `json:"threshold"`
+	}
+	err := a.db.QueryRow(r.Context(), `SELECT name, slug, reward_threshold FROM shops WHERE id = $1`, shopID(r)).Scan(&s.Name, &s.Slug, &s.Threshold)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, s)
+}

@@ -6,35 +6,41 @@
 <meta name="robots" content="noindex">
 <title>{{if .Shop}}{{.Shop}} — {{end}}{{.T.Title}}</title>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; padding: 2rem 1.25rem; background: #faf7f2; color: #1c1917; }
+  :root { --teal: #0e3944; --mint: #3ddb96; --cream: #f5f4ed; --ink: #12202b; }
+  body { font-family: system-ui, sans-serif; margin: 0; padding: 1.5rem 1.25rem; background: var(--cream); color: var(--ink); }
   main { max-width: 24rem; margin: auto; }
-  h1 { margin-bottom: .25rem; }
+  header, .card { background: var(--teal); color: var(--cream); border-radius: 1.25rem; padding: 1.25rem; }
+  h1, h2, header p { margin: 0; }
+  header p { margin-top: .35rem; }
   label { display: block; margin-top: 1rem; font-weight: 600; }
-  input, button { box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; margin-top: .35rem; border-radius: .5rem; border: 1px solid #a8a29e; }
-  button { margin-top: 1.5rem; background: #1c1917; color: #fff; font-weight: 600; }
+  input, button { box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; margin-top: .35rem; border-radius: .75rem; border: 2px solid var(--ink); }
+  button { margin-top: 1.5rem; background: var(--mint); color: var(--ink); font-weight: 700; }
   .check { font-weight: 400; }
   .check input { width: auto; margin: 0 0 0 .5rem; }
   .wallet { display: block; text-align: center; background: #000; color: #fff; padding: .9rem; border-radius: 2rem; font-weight: 600; text-decoration: none; }
   section { text-align: center; }
+  .card { margin-top: 1rem; }
   .qr { display: block; width: 100%; max-width: 16rem; margin: 1rem auto; border-radius: .75rem; image-rendering: pixelated; }
-  .dots { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
-  .dot { width: 2rem; height: 2rem; border-radius: 50%; border: 2px dashed #a8a29e; box-sizing: border-box; }
-  .dot.on { background: #1c1917; border: 0; }
-  .error { background: #fee2e2; color: #991b1b; padding: .75rem; border-radius: .5rem; }
+  .dots { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; margin-top: 1rem; }
+  .dot { width: 2rem; height: 2rem; border-radius: 50%; border: 2px dashed #8fb0b4; box-sizing: border-box; }
+  .dot.on { background: var(--mint); border: 0; }
+  .error { background: #fee2e2; color: #991b1b; padding: .75rem; border-radius: .75rem; }
 </style>
 </head>
 <body>
 <main>
-{{if .Shop}}<h1>{{.Shop}}</h1><p>{{.Offer}}</p>{{end}}
+{{if .Shop}}<header><h1>{{.Shop}}</h1><p>{{.Offer}}</p></header>{{end}}
 {{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
 {{if .Card}}
   <section data-card="{{.Card}}">
+    <div class="card">
     <h2>{{.Welcome}}</h2>
     <div class="dots" aria-hidden="true">{{range .Dots}}<span class="dot{{if .}} on{{end}}"></span>{{end}}</div>
     <p><strong>{{.Left}}</strong></p>
     <img class="qr" src="{{.QR}}" alt="{{.T.QRAlt}}">
     <p>{{.T.ShowQR}}</p>
-    {{if .WalletURL}}<a class="wallet" href="{{.WalletURL}}">{{.T.AddToWallet}}</a>{{end}}
+    </div>
+    {{if .WalletURL}}<p><a class="wallet" href="{{.WalletURL}}">{{.T.AddToWallet}}</a></p>{{end}}
     <p>{{.T.KeepLink}}</p>
   </section>
 {{else if .Shop}}
