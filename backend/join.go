@@ -22,9 +22,13 @@ var joinHTML string
 var joinTmpl = template.Must(template.New("join").Parse(joinHTML))
 
 type joinData struct {
-	Shop, Offer, Name, Phone, Error, Welcome, Card string
-	WalletURL                                      string
-	T                                              any
+	Shop, Offer, Name, Phone, Error string
+	Reminders                       bool
+	// Set on the card page only
+	Welcome, Card, Left, WalletURL string
+	QR                             template.URL
+	Dots                           []bool
+	T                              any
 }
 
 func render(w http.ResponseWriter, status int, d joinData) {
@@ -91,6 +95,7 @@ func (a *app) join(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 4096)
 	d.Name = strings.TrimSpace(r.PostFormValue("name"))
 	d.Phone = strings.TrimSpace(r.PostFormValue("phone"))
+	d.Reminders = r.PostFormValue("reminders") != ""
 	phone, phoneOK := normalizePhone(d.Phone)
 	switch {
 	case !validName(d.Name):
@@ -107,10 +112,10 @@ func (a *app) join(w http.ResponseWriter, r *http.Request) {
 	// The update changes nothing; it returns the id when the same form arrives twice
 	// (double tap, resend on a slow network) so the client still gets the card.
 	err := a.db.QueryRow(r.Context(),
-		`INSERT INTO clients (shop_id, name, phone) VALUES ($1, $2, $3)
+		`INSERT INTO clients (shop_id, name, phone, reminders_ok) VALUES ($1, $2, $3, $4)
 		 ON CONFLICT (shop_id, phone) DO UPDATE SET name = clients.name
 		 WHERE clients.name = excluded.name AND clients.created_at > now() - interval '2 minutes'
-		 RETURNING id`, shop, d.Name, phone).Scan(&id)
+		 RETURNING id`, shop, d.Name, phone, d.Reminders).Scan(&id)
 	if errors.Is(err, pgx.ErrNoRows) {
 		// Otherwise never hand out an existing card to whoever knows its phone number.
 		d.Error = text.Taken
@@ -123,8 +128,5 @@ func (a *app) join(w http.ResponseWriter, r *http.Request) {
 		render(w, http.StatusInternalServerError, d)
 		return
 	}
-	d.Welcome = fmt.Sprintf(text.Welcome, d.Name)
-	d.Card = cardToken(a.key, id)
-	d.WalletURL = a.walletLink(r.Context(), id)
-	render(w, http.StatusCreated, d)
+	http.Redirect(w, r, cardPath(cardToken(a.key, id)), http.StatusSeeOther)
 }

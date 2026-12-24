@@ -3,6 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
 <title>{{if .Shop}}{{.Shop}} — {{end}}{{.T.Title}}</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 0; padding: 2rem 1.25rem; background: #faf7f2; color: #1c1917; }
@@ -11,7 +12,14 @@
   label { display: block; margin-top: 1rem; font-weight: 600; }
   input, button { box-sizing: border-box; width: 100%; font: inherit; padding: .75rem; margin-top: .35rem; border-radius: .5rem; border: 1px solid #a8a29e; }
   button { margin-top: 1.5rem; background: #1c1917; color: #fff; font-weight: 600; }
+  .check { font-weight: 400; }
+  .check input { width: auto; margin: 0 0 0 .5rem; }
   .wallet { display: block; text-align: center; background: #000; color: #fff; padding: .9rem; border-radius: 2rem; font-weight: 600; text-decoration: none; }
+  section { text-align: center; }
+  .qr { display: block; width: 100%; max-width: 16rem; margin: 1rem auto; border-radius: .75rem; image-rendering: pixelated; }
+  .dots { display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem; }
+  .dot { width: 2rem; height: 2rem; border-radius: 50%; border: 2px dashed #a8a29e; box-sizing: border-box; }
+  .dot.on { background: #1c1917; border: 0; }
   .error { background: #fee2e2; color: #991b1b; padding: .75rem; border-radius: .5rem; }
 </style>
 </head>
@@ -22,8 +30,12 @@
 {{if .Card}}
   <section data-card="{{.Card}}">
     <h2>{{.Welcome}}</h2>
-    <p>{{.T.Done}}</p>
+    <div class="dots" aria-hidden="true">{{range .Dots}}<span class="dot{{if .}} on{{end}}"></span>{{end}}</div>
+    <p><strong>{{.Left}}</strong></p>
+    <img class="qr" src="{{.QR}}" alt="{{.T.QRAlt}}">
+    <p>{{.T.ShowQR}}</p>
     {{if .WalletURL}}<a class="wallet" href="{{.WalletURL}}">{{.T.AddToWallet}}</a>{{end}}
+    <p>{{.T.KeepLink}}</p>
   </section>
 {{else if .Shop}}
   <form method="post">
@@ -31,7 +43,9 @@
     <input id="name" name="name" value="{{.Name}}" maxlength="60" autocomplete="name" required>
     <label for="phone">{{.T.Phone}}</label>
     <input id="phone" name="phone" value="{{.Phone}}" type="tel" inputmode="tel" autocomplete="tel" placeholder="{{.T.PhoneHint}}" dir="ltr" required>
+    <label class="check"><input type="checkbox" name="reminders" value="1"{{if .Reminders}} checked{{end}}> {{.T.RemindMe}}</label>
     <button>{{.T.Submit}}</button>
+    <p><small>{{.T.Privacy}}</small></p>
   </form>
 {{end}}
 </main>

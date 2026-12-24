@@ -1,0 +1,13 @@
+# Only what the image needs, so .env and key files can never get in.
+*
+!backend
+!barber-app
+**/node_modules
+**/dist
+**/.env*
+**/*.key
+**/*.pem
+**/*.json
+!barber-app/package.json
+!barber-app/package-lock.json
+!barber-app/tsconfig.json

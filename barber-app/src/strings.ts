@@ -9,6 +9,8 @@ export const t = {
 
   scanTab: 'سكاني',
   clientsTab: 'الكليانات',
+  logout: 'اخرج',
+  logoutConfirm: 'متأكد؟ انزل مرة أخرى باش تخرج',
 
   openCamera: 'حل الكاميرا',
   scanHint: 'حط الكارت متاع الكليان قدام الكاميرا',
@@ -21,10 +23,14 @@ export const t = {
   stamped: 'تزاد الختم ✓',
   redeemed: 'صحة! الحجامة هاذي بلاش ✓',
   nextClient: 'كليان آخر',
+  lostCard: 'الكليان ضيع الكارت؟',
+  lostCardHint: 'خلي الكليان يسكاني الكود هذا بالكاميرا متاع تليفونو، والكارت ترجعلو بالأختام متاعها.',
+  back: 'ارجع',
 
   search: 'لوج على كليان',
   noClients: 'مازال ما فما حتى كليان.',
   noResults: 'ما لقينا حتى كليان.',
+  phoneEnd: (digits: string) => `نومرو يوفى بـ ${digits}`,
   visits: (n: number) => `حجامات: ${n}`,
   neverCame: 'مازال ما جاش',
   today: 'جا اليوم',

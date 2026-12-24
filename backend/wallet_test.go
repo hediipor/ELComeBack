@@ -8,12 +8,9 @@ import (
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
-	"html"
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
-	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -74,14 +71,19 @@ func TestWalletJoinAndStamp(t *testing.T) {
 	a.wallet = wallet
 	h := a.router()
 
-	w := do(h, "POST", "/j/"+slug, url.Values{"name": {"Sami"}, "phone": {"20123456"}}.Encode(), nil)
-	token := regexp.MustCompile(`data-card="([^"]+)"`).FindStringSubmatch(w.Body.String())
-	link := regexp.MustCompile(`href="(https://pay\.google\.com/gp/v/save/[^"]+)"`).FindStringSubmatch(w.Body.String())
-	if w.Code != 201 || token == nil || link == nil {
-		t.Fatalf("join: %d %s", w.Code, w.Body)
+	token := join(t, h, slug, "Sami", "20123456")
+	expect(t, do(h, "GET", "/c/"+token, "", nil), 200, `href="/c/`+token+`/wallet"`)
+	got := calls()
+	if len(got) != 0 {
+		t.Fatalf("joining should not wait for Google: %+v", got)
+	}
+	w := do(h, "GET", "/c/"+token+"/wallet", "", nil)
+	link, ok := strings.CutPrefix(w.Header().Get("Location"), "https://pay.google.com/gp/v/save/")
+	if w.Code != 302 || !ok {
+		t.Fatalf("save link: %d %s", w.Code, w.Body)
 	}
 
-	got := calls()
+	got = calls()
 	if len(got) != 2 || got[0].path != "/walletobjects/v1/loyaltyClass" || got[1].path != "/walletobjects/v1/loyaltyObject" {
 		t.Fatalf("calls: %+v", got)
 	}
@@ -89,7 +91,7 @@ func TestWalletJoinAndStamp(t *testing.T) {
 	if field(class, "reviewStatus") != "UNDER_REVIEW" || field(class, "issuerName") != "Test" || field(class, "programLogo") == nil {
 		t.Errorf("class: %v", class)
 	}
-	if field(object, "barcode", "value") != token[1] || field(object, "loyaltyPoints", "balance", "string") != "0/6" {
+	if field(object, "barcode", "value") != token || field(object, "loyaltyPoints", "balance", "string") != "0/6" {
 		t.Errorf("object: %v", object)
 	}
 	loc, _ := field(object, "merchantLocations").([]any)
@@ -98,7 +100,7 @@ func TestWalletJoinAndStamp(t *testing.T) {
 	}
 
 	// The save link is a JWT signed with our key that names this object.
-	jwt := strings.Split(strings.TrimPrefix(html.UnescapeString(link[1]), "https://pay.google.com/gp/v/save/"), ".")
+	jwt := strings.Split(link, ".")
 	if len(jwt) != 3 || len(strings.Join(jwt, ".")) > 1800 {
 		t.Fatalf("bad jwt: %v", jwt)
 	}
@@ -117,7 +119,7 @@ func TestWalletJoinAndStamp(t *testing.T) {
 	}
 
 	session := login(t, h, email)
-	expect(t, do(h, "POST", "/api/stamp", `{"token":"`+token[1]+`"}`, session), 200, `"stamps":1`)
+	expect(t, do(h, "POST", "/api/stamp", `{"token":"`+token+`"}`, session), 200, `"stamps":1`)
 	got = calls()
 	if len(got) != 1 || got[0].method != "PATCH" || !strings.HasSuffix(got[0].path, object["id"].(string)) {
 		t.Fatalf("update calls: %+v", got)
@@ -127,7 +129,7 @@ func TestWalletJoinAndStamp(t *testing.T) {
 	}
 
 	// A rejected stamp changes nothing at Google.
-	expect(t, do(h, "POST", "/api/stamp", `{"token":"`+token[1]+`"}`, session), 409, "too_soon")
+	expect(t, do(h, "POST", "/api/stamp", `{"token":"`+token+`"}`, session), 409, "too_soon")
 	if got = calls(); len(got) != 0 {
 		t.Errorf("rejected stamp called Google: %+v", got)
 	}
@@ -143,8 +145,8 @@ func TestWalletExistingClassIsPatched(t *testing.T) {
 		}
 		return 200
 	})
-	w := do(a.router(), "POST", "/j/"+slug, "name=Sami&phone=20123456", nil)
-	expect(t, w, 201, "pay.google.com")
+	h := a.router()
+	expect(t, do(h, "GET", "/c/"+join(t, h, slug, "Sami", "20123456")+"/wallet", "", nil), 302, "pay.google.com")
 	if got := calls(); len(got) != 3 || got[1].method != "PATCH" {
 		t.Fatalf("calls: %+v", got)
 	}
@@ -156,12 +158,11 @@ func TestWalletDownNeverBlocksTheShop(t *testing.T) {
 	a.wallet, _ = fakeWallet(t, func(string, string) int { return 403 })
 	h := a.router()
 
-	token := join(t, h, slug, "Sami", "20123456") // still 201 with a card
+	token := join(t, h, slug, "Sami", "20123456") // joining never asks Google
 	expect(t, do(h, "POST", "/api/stamp", `{"token":"`+token+`"}`, login(t, h, email)), 200, `"stamps":1`)
-	w := do(h, "POST", "/j/"+slug, "name=Ali&phone=20999999", nil)
-	if w.Code != 201 || strings.Contains(w.Body.String(), "pay.google.com") {
-		t.Fatalf("broken wallet should hide the button: %d %s", w.Code, w.Body)
-	}
+	w := do(h, "GET", "/c/"+token+"/wallet", "", nil)
+	expect(t, w, 502, text.WalletProblem)
+	expect(t, w, 502, `data-card="`+token) // the web card still works
 }
 
 func TestRemaining(t *testing.T) {

@@ -25,6 +25,9 @@ type card struct {
 	Visits    int        `json:"visits"`
 	LastVisit *time.Time `json:"lastVisit"`
 	Threshold int        `json:"threshold"`
+	// Only in the client list, to reopen a lost card. The digits tell two clients with one name apart.
+	Token    string `json:"token,omitempty"`
+	PhoneEnd string `json:"phoneEnd,omitempty"`
 }
 
 // apply decides whether a stamp or redeem is allowed and returns the new state.
@@ -151,7 +154,7 @@ func (a *app) scan(w http.ResponseWriter, r *http.Request, kind string) {
 
 // clients lists the shop's clients, most recent visit first.
 func (a *app) clients(w http.ResponseWriter, r *http.Request) {
-	rows, err := a.db.Query(r.Context(), `SELECT `+cardColumns+`
+	rows, err := a.db.Query(r.Context(), `SELECT `+cardColumns+`, c.id, right(c.phone, 3)
 		FROM clients c JOIN shops s ON s.id = c.shop_id LEFT JOIN visits v ON v.client_id = c.id
 		WHERE s.id = $1 GROUP BY c.id, s.id
 		ORDER BY max(v.created_at) DESC NULLS LAST, c.id DESC`, shopID(r))
@@ -160,7 +163,9 @@ func (a *app) clients(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	list, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (c card, err error) {
-		err = row.Scan(&c.Name, &c.Threshold, &c.Stamps, &c.Visits, &c.LastVisit)
+		var id int64
+		err = row.Scan(&c.Name, &c.Threshold, &c.Stamps, &c.Visits, &c.LastVisit, &id, &c.PhoneEnd)
+		c.Token = cardToken(a.key, id)
 		return c, err
 	})
 	if err != nil {

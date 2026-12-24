@@ -42,17 +42,26 @@ func parseCardToken(key []byte, token string) (int64, bool) {
 	return id, err == nil
 }
 
-func sessionToken(key []byte, shopID int64, expires time.Time) string {
-	return sign(key, "session", strconv.FormatInt(shopID, 10)+"."+strconv.FormatInt(expires.Unix(), 10))
+// sessionPurpose mixes in the password hash: a new password invalidates old sessions.
+func sessionPurpose(passwordHash []byte) string { return "session:" + string(passwordHash) }
+
+func sessionToken(key []byte, shopID int64, passwordHash []byte, expires time.Time) string {
+	return sign(key, sessionPurpose(passwordHash), strconv.FormatInt(shopID, 10)+"."+strconv.FormatInt(expires.Unix(), 10))
 }
 
-func parseSessionToken(key []byte, token string, now time.Time) (int64, bool) {
-	p, ok := verify(key, "session", token)
+// sessionShop reads the shop a session claims to be for. Trust it only after validSession.
+func sessionShop(token string) (int64, bool) {
+	idStr, _, _ := strings.Cut(token, ".")
+	id, err := strconv.ParseInt(idStr, 10, 64)
+	return id, err == nil
+}
+
+func validSession(key []byte, token string, passwordHash []byte, now time.Time) bool {
+	p, ok := verify(key, sessionPurpose(passwordHash), token)
 	if !ok {
-		return 0, false
+		return false
 	}
-	idStr, expStr, _ := strings.Cut(p, ".")
-	id, err1 := strconv.ParseInt(idStr, 10, 64)
-	exp, err2 := strconv.ParseInt(expStr, 10, 64)
-	return id, err1 == nil && err2 == nil && now.Unix() < exp
+	_, expStr, _ := strings.Cut(p, ".")
+	exp, err := strconv.ParseInt(expStr, 10, 64)
+	return err == nil && now.Unix() < exp
 }

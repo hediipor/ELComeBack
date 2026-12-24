@@ -14,20 +14,23 @@ import (
 
 const (
 	reminderAfter = 30 * 24 * time.Hour
+	maxReminders  = 2 // per absence: a visit starts the count again
 	// shortcut: one run sends for at most this long and the rest wait for the next day;
 	// send in parallel if a run ever stops early.
 	reminderBudget = 2 * time.Minute
 )
 
-// dueClients returns clients whose last visit is over 30 days old and who got no reminder in the last 30 days.
+// dueClients returns clients who asked for reminders, whose last visit is over 30 days old, who got no reminder in the last
+// 30 days and fewer than maxReminders since that visit.
 func (a *app) dueClients(ctx context.Context, now time.Time) ([]int64, error) {
 	cutoff := now.Add(-reminderAfter)
 	rows, err := a.db.Query(ctx, `
-		SELECT v.client_id FROM visits v
-		WHERE NOT EXISTS (SELECT 1 FROM reminders_sent r WHERE r.client_id = v.client_id AND r.sent_at > $1)
+		SELECT v.client_id FROM visits v JOIN clients c ON c.id = v.client_id
+		WHERE c.reminders_ok AND NOT EXISTS (SELECT 1 FROM reminders_sent r WHERE r.client_id = v.client_id AND r.sent_at > $1)
 		GROUP BY v.client_id
 		HAVING max(v.created_at) < $1
-		ORDER BY max(v.created_at) DESC`, cutoff)
+			AND (SELECT count(*) FROM reminders_sent r WHERE r.client_id = v.client_id AND r.sent_at > max(v.created_at)) < $2
+		ORDER BY max(v.created_at) DESC`, cutoff, maxReminders)
 	if err != nil {
 		return nil, err
 	}

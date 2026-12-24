@@ -1,4 +1,5 @@
 import QrScanner from 'qr-scanner';
+import QRCode from 'qrcode';
 import { lastVisitText, search, type Card } from './clients.ts';
 import { t } from './strings.ts';
 import './style.css';
@@ -60,6 +61,19 @@ function showLogin() {
     }
   };
   root.replaceChildren(el('main', {}, el('h1', {}, t.appName), form));
+}
+
+// Two taps, so a stray one doesn't end the session in the middle of a day.
+function logoutButton() {
+  const button = el('button', { className: 'link' }, t.logout);
+  button.onclick = () => {
+    button.textContent = t.logoutConfirm;
+    button.onclick = () =>
+      api('/api/logout', {}).then(showLogin, (e) => {
+        button.textContent = errorText(e);
+      });
+  };
+  return button;
 }
 
 function showHome(tab: 'scan' | 'clients') {
@@ -134,9 +148,20 @@ async function showCard(view: HTMLElement, token: string) {
       note ?? (full ? message(t.rewardReady, 'ok') : ''),
       ...buttons,
       next,
+      el('button', { className: 'link', onclick: () => showLostCard(view, token) }, t.lostCard),
     );
   };
   render();
+}
+
+// The client scans this with their own phone and gets the same card back, stamps included.
+async function showLostCard(view: HTMLElement, token: string) {
+  const src = await QRCode.toDataURL(`${location.origin}/c/${token}`, { width: 600 });
+  view.replaceChildren(
+    el('p', {}, t.lostCardHint),
+    el('img', { className: 'qr', src, alt: '' }),
+    el('button', { onclick: () => showCard(view, token) }, t.back),
+  );
 }
 
 async function showClients(view: HTMLElement) {
@@ -157,9 +182,9 @@ async function showClients(view: HTMLElement) {
         el(
           'li',
           {},
-          el('strong', {}, c.name),
+          el('button', { className: 'name', onclick: () => showCard(view, c.token!) }, c.name),
           el('span', {}, t.stamps(c.stamps, c.threshold)),
-          el('small', {}, `${t.visits(c.visits)} · ${lastVisitText(c.lastVisit)}`),
+          el('small', {}, `${t.visits(c.visits)} · ${lastVisitText(c.lastVisit)} · ${t.phoneEnd(c.phoneEnd!)}`),
         ),
       ),
     );
@@ -167,7 +192,7 @@ async function showClients(view: HTMLElement) {
   };
   input.oninput = render;
   render();
-  view.replaceChildren(input, list);
+  view.replaceChildren(input, list, logoutButton());
 }
 
 if (import.meta.env.PROD) navigator.serviceWorker?.register('/sw.js').catch(console.error);

@@ -19,6 +19,8 @@ Join page of the demo shop: http://localhost:8080/j/salon-el-houma
 make test       # needs Postgres up
 ```
 
+To open another shop: `make add-shop` (see the Makefile). To put it online: [docs/deploy.md](docs/deploy.md).
+
 Google Wallet is optional locally; to turn it on see [docs/google-wallet.md](docs/google-wallet.md).
 
 ## Barber app

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -18,7 +19,7 @@ func newClient(t *testing.T, a *app, slug, phone, kind string, visits, reminders
 	t.Helper()
 	ctx := context.Background()
 	var id int64
-	err := a.db.QueryRow(ctx, `INSERT INTO clients (shop_id, name, phone) SELECT id, 'Sami', $2 FROM shops WHERE slug = $1 RETURNING id`, slug, phone).Scan(&id)
+	err := a.db.QueryRow(ctx, `INSERT INTO clients (shop_id, name, phone, reminders_ok) SELECT id, 'Sami', $2, true FROM shops WHERE slug = $1 RETURNING id`, slug, phone).Scan(&id)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,15 +54,24 @@ func TestDueClients(t *testing.T) {
 		{"last visit was a free haircut", "redeem", []float64{40}, nil, true},
 		{"reminded 10 days ago", "stamp", []float64{60}, []float64{10}, false},
 		{"reminded 31 days ago", "stamp", []float64{70}, []float64{31}, true},
+		{"reminded twice already", "stamp", []float64{120}, []float64{85, 45}, false},
+		{"came back since two reminders", "stamp", []float64{200, 31}, []float64{160, 120}, true},
 		{"reminded twice, one recent", "stamp", []float64{90}, []float64{45, 5}, false},
 	}
 	ids := make([]int64, len(cases))
 	for i, c := range cases {
-		ids[i] = newClient(t, a, slug, "+2162000000"+string(rune('0'+i)), c.kind, c.visits, c.reminders)
+		ids[i] = newClient(t, a, slug, fmt.Sprintf("+216200000%02d", i), c.kind, c.visits, c.reminders)
+	}
+	silent := newClient(t, a, slug, "+21629999999", "stamp", []float64{31}, nil)
+	if _, err := a.db.Exec(context.Background(), `UPDATE clients SET reminders_ok = false WHERE id = $1`, silent); err != nil {
+		t.Fatal(err)
 	}
 	due, err := a.dueClients(context.Background(), reminderNow)
 	if err != nil {
 		t.Fatal(err)
+	}
+	if slices.Contains(due, silent) {
+		t.Error("reminded a client who never asked for it")
 	}
 	for i, c := range cases {
 		if got := slices.Contains(due, ids[i]); got != c.due {
