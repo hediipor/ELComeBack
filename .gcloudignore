@@ -1,0 +1,12 @@
+# What `gcloud run deploy --source .` uploads. Never .env or key files.
+/*
+!/backend/
+!/barber-app/
+!/Dockerfile
+!/.dockerignore
+node_modules/
+dist/
+.env*
+*.key
+*.pem
+*service-account*.json

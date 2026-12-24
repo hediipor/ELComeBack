@@ -80,15 +80,15 @@ built from database IDs, so two databases on one issuer would overwrite each oth
 1. `make migrate` (or `make seed`), then `make run`. The log says `google wallet: enabled`.
 2. Open the join page, for example with `npm run phone` in `barber-app/`:
    `https://<your-computer>:4173/j/salon-el-houma`, on the Android phone.
-3. Register, tap the Google Wallet button, save the card.
+3. Register. On the card page, tap the Google Wallet button and save the card.
 4. Scan the card with the barber app and add a stamp. The card in Wallet updates.
 
-If the button is missing, the backend log has the error from Google. The usual cause is step 3.
+If the page says Google Wallet is not working, the backend log has the error from Google. The usual cause is step 3.
 
 ## Shop location (nearby notification)
 
-The phone can show the card when the client walks past. Set the shop's coordinates (right-click the shop in
-Google Maps to copy them):
+The phone can show the card when the client walks past. Pass `-at` to
+`make add-shop` (right-click the shop in Google Maps to copy its position). For an existing shop:
 
 ```sql
 UPDATE shops SET latitude = 36.8065, longitude = 10.1815 WHERE slug = 'salon-el-houma';
@@ -99,7 +99,7 @@ Wallet notifications and "always" precise location, and Google decides the dista
 
 ## 7. Going live (later)
 
-1. Replace the plain button on the join page with the official
+1. Replace the plain button on the card page with the official
    [Add to Google Wallet button](https://developers.google.com/wallet/retail/loyalty-cards/web) artwork.
 2. In the console, complete **Business Profile** (business details and a payments profile).
 3. Open **Google Wallet API** and click **Request publishing access**.

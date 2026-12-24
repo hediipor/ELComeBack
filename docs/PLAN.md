@@ -35,11 +35,34 @@ Status legend: [ ] todo · [x] done. Claude Code ticks boxes and appends to the 
 - [x] Sends the توحشناك message through Google Wallet, records it
 - [x] Test for the selection logic
 
-## Phase 5 — Deploy
-- [ ] Dockerfile (distroless), Cloud Run service, Neon database, secrets in Secret Manager
-- [ ] Cloud Scheduler daily job for reminders
-- [ ] Barber PWA on Cloudflare Pages
-- [ ] Domain + HTTPS, first real shop pilot
+## Phase 5 — Ready for a first shop
+- [x] Web card at /c/{token}: iPhones get a card, and joining no longer waits for Google
+- [x] Lost card: the barber opens the client in the list and shows a QR that reopens the same card
+- [x] Reminders: only for clients who tick the box, at most 2 per absence
+- [x] Logout; changing a password logs out every phone
+- [x] `make add-shop` / `make reset-password`
+- [x] One Docker image that also serves the barber app, deployment steps in docs/deploy.md
+- [ ] Hedii: native read of the Derja in backend/strings.go and barber-app/src/strings.ts
+- [ ] Hedii: on the Android phone, join, install the barber app, save the card to Wallet, get one real reminder
+- [ ] Hedii: ask the INPDP about the declaration and storing data abroad, before any real client
+- [ ] Delete a client on request (the join page promises it; SQL only for now)
+
+## Phase 5b — Deploy and pilot (one shop, 6 weeks)
+- [ ] Neon database, Cloud Run service, secrets, daily scheduler job (docs/deploy.md)
+- [ ] Official "Add to Google Wallet" artwork, real logo, Google publishing access
+- [ ] A printable QR sign for the mirror
+- [ ] Fix the ad before posting it: it still says حريف / حلقات / للحلاقين, and its "+38% رجعوا" is not a real number
+- [ ] Give the app and card page the ad's look (teal and mint, the رجعة logo)
+- [ ] Measure: share of haircuts that get scanned, share of clients who join, seconds per stamp,
+      clients who came back within 14 days of a reminder
+- [ ] Location notification seen on a real phone at the shop, before it is promised to anyone
+
+## Later — only if the pilot asks for it
+- [ ] Undo a stamp added by mistake
+- [ ] "Clients who stopped coming" list with a ready WhatsApp message: the only reminder an iPhone client can get today
+- [ ] Shop settings in the barber app (reward, location) instead of commands
+- [ ] Faster stamping if scanning is too slow at the chair (for example an NFC tag)
+- [ ] Several barbers per shop
 
 ## Phase 6 — Apple Wallet (needs the $99/yr developer account)
 - [ ] Pass Type ID cert, .pkpass builder, PassKit web service, APNs updates
@@ -47,6 +70,11 @@ Status legend: [ ] todo · [x] done. Claude Code ticks boxes and appends to the 
 ## Decisions
 - Go over Symfony: single binary, cheap hosting, good for the CV.
 - Google Wallet first: most Tunisian clients are on Android.
+- 2026-12-24: the backend serves the barber app instead of Cloudflare Pages: one address, one deploy, and the
+  SameSite=Strict cookie works without buying a domain.
+- 2026-12-24: a web card before Apple Wallet: covers iPhones for free, Apple's $99/yr can wait for paying shops.
+- 2026-12-24: positioning. Poinety (Tunisia) sells stamp cards at 29 DT a month with an NFC stamp, and its
+  site points clients to its own app. Ours needs no app; that is the thing to sell.
 - Managed free tiers over a VPS until there are several paying shops.
 
 ## Log
@@ -57,3 +85,4 @@ Status legend: [ ] todo · [x] done. Claude Code ticks boxes and appends to the 
 - 2026-12-13: Google Wallet confirmed working against real Google in demo mode (Android emulator). Open: publishing access, official button artwork, a real public logo (test uses Google's sample image).
 - 2026-12-13: Phase 4 done (POST /internal/reminders/run, header X-Reminder-Secret), tested against a fake Wallet API. Google limits, checked today: max 3 notifying messages (TEXT_AND_NOTIFY) per 24h (the page does not say per what; read here as per card), then QuotaExceededException, and Google may throttle if it judges them spam; max 10 messages stored per card (from the Go client docs), so the old reminder is cleared before each send. Open: not run against real Google; a client who stays away is reminded every 30 days with no end; one run sends for 2 minutes at most; the daily scheduler is Phase 5.
 - 2026-12-14: fixed join: sending the form twice (slow phone) showed "already registered" and no card; the same name + number within 2 minutes now returns the card. Open: confirm on the Android phone; clients already stuck need deleting to re-register.
+- 2026-12-24: review, then Phase 5 built: web card, lost-card recovery, reminder consent and cap, logout, shop commands, Docker image. Tested in a browser against the built image with a simulated camera (join, scan, stamp, 6h block, recovery QR, logout); `make test` passes. Joining now redirects to the card, so a resent form cannot lose it. Everyone is logged out once by this change, and existing clients get no reminders until `reminders_ok` is set. Open: nothing run on Cloud Run or against real Google since the change; the items marked Hedii.

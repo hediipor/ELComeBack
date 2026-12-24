@@ -8,7 +8,6 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
-	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -73,11 +72,11 @@ func login(t *testing.T, h http.Handler, email string) *http.Cookie {
 
 func join(t *testing.T, h http.Handler, slug, name, phone string) string {
 	w := do(h, "POST", "/j/"+slug, url.Values{"name": {name}, "phone": {phone}}.Encode(), nil)
-	m := regexp.MustCompile(`data-card="([^"]+)"`).FindStringSubmatch(w.Body.String())
-	if w.Code != 201 || m == nil {
+	token, ok := strings.CutPrefix(w.Header().Get("Location"), "/c/")
+	if w.Code != 303 || !ok {
 		t.Fatalf("join: %d %s", w.Code, w.Body)
 	}
-	return m[1]
+	return token
 }
 
 func expect(t *testing.T, w *httptest.ResponseRecorder, status int, contains string) {
@@ -178,9 +177,16 @@ func TestJoinPage(t *testing.T) {
 	expect(t, do(h, "POST", "/j/"+slug, "name=&phone=20123456", nil), 400, text.BadName)
 	expect(t, do(h, "POST", "/j/"+slug, "name=Sami&phone=123", nil), 400, text.BadPhone)
 	join(t, h, slug, "Sami", "20123456")
+	do(h, "POST", "/j/"+slug, "name=Ali&phone=20999999&reminders=1", nil)
+	var agreed string
+	a.db.QueryRow(context.Background(), `SELECT string_agg(c.name, ',') FROM clients c JOIN shops s ON s.id = c.shop_id
+		WHERE s.slug = $1 AND c.reminders_ok`, slug).Scan(&agreed)
+	if agreed != "Ali" {
+		t.Errorf("reminders on for %q, want only Ali", agreed)
+	}
 	w := do(h, "POST", "/j/"+slug, "name=Intruder&phone=%2B21620123456", nil)
 	expect(t, w, 409, text.Taken)
-	if strings.Contains(w.Body.String(), "data-card") {
+	if strings.Contains(w.Body.String(), "data-card") || w.Header().Get("Location") != "" {
 		t.Fatal("existing card leaked")
 	}
 }

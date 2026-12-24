@@ -7,9 +7,11 @@ and add one line to its "Log" section (date, what changed, anything left open).
 ## The product
 - A client scans a QR code by the barber's mirror -> a small web page -> "Add to Google Wallet"
   (Apple Wallet later). No app to install.
+- After joining, the client lands on a web card (`/c/{token}`) with the same QR. It is the card for iPhones and
+  the way back for a lost card (the barber shows its QR from the client list).
 - Each haircut the barber scans the client's card -> +1 stamp. 6 stamps -> the 7th haircut is free
   (configurable per shop).
-- 30 days without a visit -> the card gets a "توحشناك! وقتاش نرنجو راسك؟" message.
+- 30 days without a visit, if the client asked for reminders, at most twice -> the card gets a "توحشناك! وقتاش نرنجو راسك؟" message.
 - The card carries the shop's location so the phone can show it when the client walks past.
 - The barber sees a client list: name, visits, last visit.
 
@@ -26,7 +28,8 @@ Client phone (Wallet card) --join/open--> Go backend <--stamp/redeem-- Barber PW
 - `barber-app/`  PWA (Vite + TypeScript, no framework unless it pays for itself), camera QR scan.
 - `db/migrations/`  SQL migrations.
 - Local dev: `docker compose up` for Postgres only.
-- Hosting target: Cloud Run (backend), Neon Postgres, Cloudflare Pages (barber-app). Free tiers.
+- Hosting target: one container on Cloud Run (the backend also serves the barber app), Neon Postgres.
+  Free tiers. Steps in `docs/deploy.md`.
 
 ## Rules that don't bend
 - Secrets (Google service-account key, Apple cert, HMAC key) live only in the backend, read from env.
@@ -51,5 +54,6 @@ UI strings live in one file per app so they can be reviewed in one place.
 
 ## Commands
 Fill these in as they come to exist (make targets preferred):
+- `make add-shop`, `make reset-password` (operator commands, see the Makefile)
 - `make db-up`, `make migrate`, `make seed` (demo shop, local only), `make run`, `make test`
 - In `barber-app/`: `npm run dev`, `npm run phone`, `npm run test-card`

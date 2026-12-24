@@ -20,7 +20,7 @@ func TestCardToken(t *testing.T) {
 		"truncated":     tok[:len(tok)-1],
 		"extended":      tok + "A",
 		"other key":     cardToken([]byte("another-key-another-key-another!"), 42),
-		"session token": sessionToken(key, 42, time.Now().Add(time.Hour)),
+		"session token": sessionToken(key, 42, []byte("hash"), time.Now().Add(time.Hour)),
 	} {
 		if _, ok := parseCardToken(key, bad); ok {
 			t.Errorf("%s accepted: %q", name, bad)
@@ -31,14 +31,21 @@ func TestCardToken(t *testing.T) {
 func TestSessionToken(t *testing.T) {
 	key := []byte("0123456789abcdef0123456789abcdef")
 	now := time.Now()
-	tok := sessionToken(key, 7, now.Add(time.Hour))
-	if id, ok := parseSessionToken(key, tok, now); !ok || id != 7 {
+	hash := []byte("$2a$10$hash")
+	tok := sessionToken(key, 7, hash, now.Add(time.Hour))
+	if id, ok := sessionShop(tok); !ok || id != 7 || !validSession(key, tok, hash, now) {
 		t.Fatalf("valid session: got %d %v", id, ok)
 	}
-	if _, ok := parseSessionToken(key, tok, now.Add(2*time.Hour)); ok {
+	if validSession(key, tok, hash, now.Add(2*time.Hour)) {
 		t.Error("expired session accepted")
 	}
-	if _, ok := parseSessionToken(key, cardToken(key, 7), now); ok {
+	if validSession(key, tok, []byte("$2a$10$other"), now) {
+		t.Error("session survived a password change")
+	}
+	if validSession(key, "8"+tok[1:], hash, now) {
+		t.Error("session accepted for another shop")
+	}
+	if validSession(key, cardToken(key, 7), hash, now) {
 		t.Error("card token accepted as session")
 	}
 }

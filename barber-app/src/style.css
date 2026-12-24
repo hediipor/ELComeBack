@@ -23,3 +23,6 @@ li { display: grid; grid-template-columns: 1fr auto; gap: .25rem; padding: .85re
 small { grid-column: 1 / -1; color: #57534e; }
 nav { position: fixed; inset-inline: 0; bottom: 0; display: flex; gap: .5rem; padding: .5rem .5rem calc(.5rem + env(safe-area-inset-bottom)); background: #faf7f2; border-top: 1px solid #e7e5e4; }
 nav button[aria-current] { background: #1c1917; color: #fff; }
+.link { background: none; border: 0; text-decoration: underline; }
+.name { width: auto; padding: 0; border: 0; background: none; text-align: start; text-decoration: underline; }
+.qr { width: 100%; max-width: 18rem; margin: auto; }

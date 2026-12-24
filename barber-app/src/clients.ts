@@ -6,6 +6,8 @@ export type Card = {
   visits: number;
   lastVisit: string | null;
   threshold: number;
+  token?: string; // these two only in the client list
+  phoneEnd?: string;
 };
 
 // Barbers type أحمد and احمد interchangeably.

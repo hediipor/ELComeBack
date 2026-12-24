@@ -49,7 +49,7 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 	expires := a.now().Add(sessionTTL)
 	http.SetCookie(w, &http.Cookie{
 		Name:     sessionCookie,
-		Value:    sessionToken(a.key, id, expires),
+		Value:    sessionToken(a.key, id, hash, expires),
 		Path:     "/",
 		Expires:  expires,
 		HttpOnly: true,
@@ -62,13 +62,37 @@ func (a *app) login(w http.ResponseWriter, r *http.Request) {
 func (a *app) requireShop(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if c, err := r.Cookie(sessionCookie); err == nil {
-			if id, ok := parseSessionToken(a.key, c.Value, a.now()); ok {
+			id, ok, err := a.checkSession(r.Context(), c.Value)
+			if err != nil {
+				serverError(w, err)
+				return
+			}
+			if ok {
 				next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), shopKey{}, id)))
 				return
 			}
 		}
 		writeError(w, http.StatusUnauthorized, "unauthorized")
 	})
+}
+
+// checkSession needs the shop's current password hash, so changing the password ends every session.
+func (a *app) checkSession(ctx context.Context, token string) (int64, bool, error) {
+	id, ok := sessionShop(token)
+	if !ok {
+		return 0, false, nil
+	}
+	var hash []byte
+	err := a.db.QueryRow(ctx, `SELECT password_hash FROM shops WHERE id = $1`, id).Scan(&hash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return 0, false, nil
+	}
+	return id, err == nil && validSession(a.key, token, hash, a.now()), err
+}
+
+func (a *app) logout(w http.ResponseWriter, _ *http.Request) {
+	http.SetCookie(w, &http.Cookie{Name: sessionCookie, Path: "/", MaxAge: -1, HttpOnly: true, Secure: true, SameSite: http.SameSiteStrictMode})
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
 func shopID(r *http.Request) int64 { return r.Context().Value(shopKey{}).(int64) }
